@@ -5,11 +5,13 @@ import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
+import io.github.pauldeen79.microservicediagramcreator.config.MicroserviceDiagramCreatorProperties;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.Values;
 import io.github.pauldeen79.microservicediagramcreator.service.HelmChartParserService;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
@@ -41,7 +43,7 @@ public class HelmChartStepDefinitions {
     private boolean usesKafkaTopics;
     private Values valuesConfig;
     private List<EnvironmentValues.ParsedConfigMap> environmentConfigMaps;
-    private EnvironmentValues.MyCompanyConfig selectedConfig;
+    private EnvironmentValues.ApplicationConfig selectedConfig;
 
     @Before
     public void setUp() throws IOException {
@@ -99,6 +101,13 @@ public class HelmChartStepDefinitions {
         environmentConfigMaps = chartParserService.parseEnvironmentConfigMaps(tempChartDir);
     }
 
+    @When("the environment ConfigMaps are parsed with company config key {string}")
+    public void theEnvironmentConfigMapsAreParsedWithCompanyConfigKey(String companyConfigKey) {
+        HelmChartParserService customService = new HelmChartParserService(
+            yamlMapper, new MicroserviceDiagramCreatorProperties(companyConfigKey));
+        environmentConfigMaps = customService.parseEnvironmentConfigMaps(tempChartDir);
+    }
+
     @Then("there should be {int} environment ConfigMaps")
     public void thereShouldBeEnvironmentConfigMaps(int expectedCount) {
         assertEquals(expectedCount, environmentConfigMaps.size());
@@ -116,28 +125,31 @@ public class HelmChartStepDefinitions {
 
     @Then("the datasource URL should be {string}")
     public void theDatasourceUrlShouldBe(String expectedUrl) {
-        assertEquals(expectedUrl, selectedConfig.spring().datasource().url());
+        assertEquals(expectedUrl, selectedDatasource().url());
     }
 
     @Then("the REST client {string} base URL should be {string}")
     public void theRestClientBaseUrlShouldBe(String clientName, String expectedUrl) {
-        assertEquals(expectedUrl, selectedConfig.comMycompany().webRestClients().get(clientName).baseUrl());
+        assertEquals(expectedUrl, requireValue(selectedCompany().webRestClients()).get(clientName).baseUrl());
     }
 
     @Then("the resource server {string} issuer URI should be {string}")
     public void theResourceServerIssuerUriShouldBe(String serverName, String expectedUri) {
         assertEquals(expectedUri,
-            selectedConfig.comMycompany().securityOauth2().resourceServers().get(serverName).jwtIssuerUri());
+            requireValue(requireValue(selectedCompany().securityOauth2()).resourceServers())
+                .get(serverName).jwtIssuerUri());
     }
 
     @Then("the datasource pool name should be {string}")
     public void theDatasourcePoolNameShouldBe(String expectedName) {
-        assertEquals(expectedName, selectedConfig.spring().datasource().hikari().poolName());
+        assertEquals(expectedName, requireValue(selectedDatasource().hikari()).poolName());
     }
 
     @Then("the OAuth provider issuer URI should be {string}")
     public void theOauthProviderIssuerUriShouldBe(String expectedUri) {
-        assertEquals(expectedUri, selectedConfig.spring().securityOauth2().client().providerProductieIssuerUri());
+        EnvironmentValues.SpringSecurityOauth2 securityOauth2 =
+            requireValue(requireValue(selectedConfig.spring()).securityOauth2());
+        assertEquals(expectedUri, requireValue(securityOauth2.client()).providerProductieIssuerUri());
     }
 
     @Then("parsing environment ConfigMaps should fail")
@@ -174,18 +186,35 @@ public class HelmChartStepDefinitions {
 
     @Then("the service port should be {int}")
     public void theServicePortShouldBe(int expectedPort) {
-        assertEquals(expectedPort, valuesConfig.service().port());
+        Integer port = requireValue(requireValue(valuesConfig.service()).port());
+        assertEquals(expectedPort, port);
     }
 
     @Then("the volume config map names should be:")
     public void theVolumeConfigMapNamesShouldBe(List<String> expectedNames) {
+        List<Values.Volume> volumes = requireValue(valuesConfig.volumes());
         assertEquals(expectedNames,
-            valuesConfig.volumes().stream().map(volume -> volume.configMap().name()).toList());
+            volumes.stream().map(volume -> requireValue(volume.configMap()).name()).toList());
     }
 
     @Then("the service and volumes should be unset")
     public void theServiceAndVolumesShouldBeUnset() {
         assertNull(valuesConfig.service());
         assertNull(valuesConfig.volumes());
+    }
+
+    private EnvironmentValues.CompanyConfig selectedCompany() {
+        return requireValue(selectedConfig.company());
+    }
+
+    private EnvironmentValues.Datasource selectedDatasource() {
+        EnvironmentValues.Spring spring = requireValue(selectedConfig.spring());
+        return requireValue(spring.datasource());
+    }
+
+    /** Fails the test when the value is null; also narrows @Nullable values for null analysis. */
+    private static <T> T requireValue(@Nullable T value) {
+        assertNotNull(value);
+        return value;
     }
 }

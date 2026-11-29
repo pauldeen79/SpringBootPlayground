@@ -81,7 +81,7 @@ public class PlantUmlDiagramService {
         return services.stream()
                 .filter(service -> service.name().equals(name) || service.alias().equals(name))
                 .findFirst()
-                .map(io.github.pauldeen79.microservicediagramcreator.model.Service::alias)
+                .map(t -> t.alias()) // NOSONAR
                 .orElseGet(() -> StringUtils.toAlias(name));
     }
 }

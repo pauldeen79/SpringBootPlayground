@@ -64,7 +64,7 @@ public class ServiceExtractorStepDefinitions {
     public void restClientKeysForExtractedService(String name, List<String> expected) {
         Service service = services.stream().filter(candidate -> candidate.name().equals(name))
                 .findFirst().orElseThrow(() -> new AssertionError("Service not found: " + name));
-        assertEquals(expected, service.restClients().stream().map(Service.ServiceRestClient::name).toList());
+        assertEquals(expected, service.restClients().stream().map(restClient -> restClient.name()).toList()); // NOSONAR
     }
 
     @Then("extracting services from a missing scan directory should fail")

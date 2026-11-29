@@ -4,38 +4,45 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
 
+import io.github.pauldeen79.microservicediagramcreator.config.MicroserviceDiagramCreatorProperties;
 import io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceDatabase;
 import io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceTopic;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.HelmChart;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.Values;
 import io.github.pauldeen79.microservicediagramcreator.util.StringUtils;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.jspecify.annotations.Nullable;
 
 @Service
 @RequiredArgsConstructor
 public class HelmChartParserService {
 
     private final YAMLMapper yamlMapper;
+    private final MicroserviceDiagramCreatorProperties properties;
 
     public io.github.pauldeen79.microservicediagramcreator.model.Service parseService(Path chartDirectory, String name) {
         List<io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceRestClient> restClients =
                 parseReferencedEnvironmentConfigMaps(chartDirectory).stream()
                         .flatMap(configMap -> configMap.data().values().stream())
-                        .map(EnvironmentValues.MyCompanyConfig::comMycompany)
-                        .filter(company -> company != null && company.webRestClients() != null)
-                        .flatMap(company -> company.webRestClients().keySet().stream())
+                        .map(applicationConfig -> applicationConfig.company()) // NOSONAR
+                        .filter(Objects::nonNull)
+                        .flatMap(HelmChartParserService::restClientNames)
                         .distinct()
                         .map(io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceRestClient::new)
                         .toList();
@@ -46,6 +53,14 @@ public class HelmChartParserService {
                 name, StringUtils.toAlias(name), topics, databases, restClients);
     }
 
+    private static Stream<String> restClientNames(EnvironmentValues.@Nullable CompanyConfig company) {
+        if (company == null) {
+            return Stream.empty();
+        }
+        Map<String, EnvironmentValues.RestClient> webRestClients = company.webRestClients();
+        return webRestClients == null ? Stream.empty() : webRestClients.keySet().stream();
+    }
+
     public Optional<String> parseServiceName(Path chartDirectory) {
         Path chartFile = resolveChartFile(chartDirectory);
         if (chartFile == null) {
@@ -53,15 +68,20 @@ public class HelmChartParserService {
         }
 
         HelmChart config = yamlMapper.readValue(chartFile.toFile(), HelmChart.class);
-        if (config == null || config.name() == null || config.name().isBlank()) {
+        if (config == null) {
             return Optional.empty();
         }
 
-        if (config.type() == null || !config.type().equals("application")) {
+        String name = config.name();
+        if (name == null || name.isBlank()) {
             return Optional.empty();
         }
 
-        return Optional.of(config.name().trim());
+        if (!"application".equals(config.type())) {
+            return Optional.empty();
+        }
+
+        return Optional.of(name.trim());
     }
 
     public boolean usesKafkaTopics(Path chartDirectory) {
@@ -71,11 +91,12 @@ public class HelmChartParserService {
         }
 
         Values config = yamlMapper.readValue(valuesFile.toFile(), Values.class);
-        if (config == null || config.enableDefaultConfiguration() == null) {
+        if (config == null) {
             return false;
         }
 
-        return config.enableDefaultConfiguration().contains("enableKafkaConfig");
+        List<String> enabledConfigurations = config.enableDefaultConfiguration();
+        return enabledConfigurations != null && enabledConfigurations.contains("enableKafkaConfig");
     }
 
     public List<EnvironmentValues.ParsedConfigMap> parseEnvironmentConfigMaps(Path chartDirectory) {
@@ -92,15 +113,19 @@ public class HelmChartParserService {
         if (values == null) {
             throw new IllegalArgumentException("Values file is empty: " + valuesFile);
         }
-        if (values.volumes() == null) {
+        List<Values.@Nullable Volume> volumes = values.volumes();
+        if (volumes == null) {
             return List.of();
         }
 
-        Set<String> names = values.volumes().stream()
-                .filter(volume -> volume != null && volume.configMap() != null)
-                .map(volume -> volume.configMap().name())
-                .filter(name -> name != null && !name.isBlank())
-                .collect(Collectors.toSet());
+        Set<String> names = new HashSet<>();
+        for (Values.Volume volume : volumes) {
+            Values.ConfigMap volumeConfigMap = volume == null ? null : volume.configMap();
+            String name = volumeConfigMap == null ? null : volumeConfigMap.name();
+            if (name != null && !name.isBlank()) {
+                names.add(name);
+            }
+        }
         if (names.isEmpty()) {
             return List.of();
         }
@@ -128,44 +153,61 @@ public class HelmChartParserService {
         if (values == null) {
             throw new IllegalArgumentException("Environment values file is empty: " + valuesFile);
         }
-        if (values.configMaps() == null) {
+        List<EnvironmentValues.@Nullable ConfigMap> environmentConfigMaps = values.configMaps();
+        if (environmentConfigMaps == null) {
             return List.of();
         }
 
         List<EnvironmentValues.ParsedConfigMap> configMaps = new ArrayList<>();
-        for (EnvironmentValues.ConfigMap configMap : values.configMaps()) {
-            if (configMap == null || configMap.name() == null || configMap.name().isBlank()) {
+        for (EnvironmentValues.ConfigMap configMap : environmentConfigMaps) {
+            if (configMap == null) {
                 throw new IllegalArgumentException("ConfigMap must have a name and data in " + valuesFile);
             }
-            if (!includeName.test(configMap.name())) {
+            String name = configMap.name();
+            if (name == null || name.isBlank()) {
+                throw new IllegalArgumentException("ConfigMap must have a name and data in " + valuesFile);
+            }
+            if (!includeName.test(name)) {
                 continue;
             }
-            if (configMap.data() == null) {
+            Map<String, @Nullable String> dataEntries = configMap.data();
+            if (dataEntries == null) {
                 throw new IllegalArgumentException("ConfigMap must have a name and data in " + valuesFile);
             }
 
-            addData(configMaps, configMap);
+            addData(configMaps, name, dataEntries);
         }
         return configMaps;
     }
 
-    private void addData(List<EnvironmentValues.ParsedConfigMap> configMaps, EnvironmentValues.ConfigMap configMap) {
-        Map<String, EnvironmentValues.MyCompanyConfig> data = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : configMap.data().entrySet()) {
-            if (entry.getValue() == null) {
+    private void addData(List<EnvironmentValues.ParsedConfigMap> configMaps, String name,
+            Map<String, @Nullable String> dataEntries) {
+        Map<String, EnvironmentValues.ApplicationConfig> data = new LinkedHashMap<>();
+        for (Map.Entry<String, @Nullable String> entry : dataEntries.entrySet()) {
+            String content = entry.getValue();
+            if (content == null) {
                 throw new IllegalArgumentException("ConfigMap data is null for " + entry.getKey());
             }
-            EnvironmentValues.MyCompanyConfig config = yamlMapper.readValue(
-                    entry.getValue(), EnvironmentValues.MyCompanyConfig.class);
-            if (config == null) {
+            JsonNode root = yamlMapper.readTree(content);
+            if (root == null || !root.isObject()) {
                 throw new IllegalArgumentException("ConfigMap data is empty for " + entry.getKey());
             }
-            data.put(entry.getKey(), config);
+            data.put(entry.getKey(), new EnvironmentValues.ApplicationConfig(
+                    convertNode(root, properties.companyConfigKey(), EnvironmentValues.CompanyConfig.class),
+                    convertNode(root, "spring", EnvironmentValues.Spring.class)));
         }
-        configMaps.add(new EnvironmentValues.ParsedConfigMap(configMap.name(), data));
+        configMaps.add(new EnvironmentValues.ParsedConfigMap(name, data));
     }
 
-    private Path resolveEnvironmentValuesFile(Path chartDirectory) {
+    private <T> @Nullable T convertNode(JsonNode root, String fieldName, Class<T> type) {
+        JsonNode node = root.get(fieldName);
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        return yamlMapper.treeToValue(node, type);
+    }
+
+    private @Nullable Path resolveEnvironmentValuesFile(Path chartDirectory) {
         Path productionFile = chartDirectory.resolve("values-prd.yaml");
         if (!Files.notExists(productionFile)) {
             return productionFile;
@@ -179,7 +221,7 @@ public class HelmChartParserService {
         return null;
     }
 
-    private Path resolveChartFile(Path chartDirectory) {
+    private @Nullable Path resolveChartFile(Path chartDirectory) {
         Path yamlPath = chartDirectory.resolve("chart.yaml");
         if (Files.exists(yamlPath)) {
             return yamlPath;

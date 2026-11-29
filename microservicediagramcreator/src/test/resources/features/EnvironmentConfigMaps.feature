@@ -94,6 +94,33 @@ Feature: Read environment ConfigMap data
     When the data entry "application.yaml" from ConfigMap "acceptance-config" is selected
     Then the datasource URL should be "jdbc:postgresql://db:5432/acceptance"
 
+  Scenario: Company configuration key is configurable
+    Given a "values-prd.yaml" file exists with the following content:
+      """
+      configMaps:
+        - name: application-config
+          data:
+            application.yaml: |
+              org.othercompany:
+                security.oauth2:
+                  resourceservers:
+                    one:
+                      jwt.issuer-uri: https://auth.othercompany.example
+                web.rest-clients:
+                  first:
+                    base-url: http://other-first-service:8080
+                    auth.oauth-context: production
+              spring:
+                datasource:
+                  url: jdbc:postgresql://db:5432/other-company
+      """
+    When the environment ConfigMaps are parsed with company config key "org.othercompany"
+    Then there should be 1 environment ConfigMaps
+    When the data entry "application.yaml" from ConfigMap "application-config" is selected
+    Then the REST client "first" base URL should be "http://other-first-service:8080"
+    And the resource server "one" issuer URI should be "https://auth.othercompany.example"
+    And the datasource URL should be "jdbc:postgresql://db:5432/other-company"
+
   Scenario: Neither environment values file exists
     Given an empty chart directory with no "values-prd.yaml" file
     When the environment ConfigMaps are parsed

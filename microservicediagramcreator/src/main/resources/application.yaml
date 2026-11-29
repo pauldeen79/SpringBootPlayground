@@ -1,0 +1,10 @@
+---
+spring:
+  application:
+    name: microservicediagramcreator
+
+microservicediagramcreator:
+  # Top-level key in environment ConfigMap data that holds the company-specific
+  # configuration (resource servers, REST clients). Override via this file or a
+  # command line argument: --microservicediagramcreator.company-config-key=com.othercompany
+  company-config-key: com.mycompany
