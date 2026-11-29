@@ -1,0 +1,80 @@
+package io.github.pauldeen79.microservicediagramcreator;
+
+import io.cucumber.java.After;
+import io.cucumber.java.Before;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import io.github.pauldeen79.microservicediagramcreator.model.Service;
+import io.github.pauldeen79.microservicediagramcreator.service.ServiceExtractorService;
+import org.springframework.beans.factory.annotation.Autowired;
+import tools.jackson.core.JacksonException;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class ServiceExtractorStepDefinitions {
+
+    @Autowired
+    private ServiceExtractorService serviceExtractorService;
+
+    private Path root;
+    private List<Service> services;
+
+    @Before
+    public void setUp() throws IOException {
+        root = Files.createTempDirectory("service-extractor-");
+    }
+
+    @After
+    public void tearDown() throws IOException {
+        try (Stream<Path> paths = Files.walk(root)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
+        }
+    }
+
+    @Given("the service scan contains file {string} with content:")
+    public void theServiceScanContainsFile(String relativePath, String content) throws IOException {
+        Path file = root.resolve(relativePath);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, content);
+    }
+
+    @When("services are extracted from the scan directory")
+    public void servicesAreExtracted() {
+        services = serviceExtractorService.findAll(root.toString());
+    }
+
+    @Then("the extracted service names and aliases should be:")
+    public void extractedServiceNamesAndAliases(List<List<String>> expected) {
+        assertEquals(expected, services.stream().map(service -> List.of(service.name(), service.alias())).toList());
+    }
+
+    @Then("the REST client keys for extracted service {string} should be:")
+    public void restClientKeysForExtractedService(String name, List<String> expected) {
+        Service service = services.stream().filter(candidate -> candidate.name().equals(name))
+                .findFirst().orElseThrow(() -> new AssertionError("Service not found: " + name));
+        assertEquals(expected, service.restClients().stream().map(Service.ServiceRestClient::name).toList());
+    }
+
+    @Then("extracting services from a missing scan directory should fail")
+    public void extractingServicesFromMissingDirectoryShouldFail() {
+        assertThrows(UncheckedIOException.class,
+                () -> serviceExtractorService.findAll(root.resolve("missing").toString()));
+    }
+
+    @Then("extracting services with invalid referenced ConfigMap data should fail")
+    public void extractingServicesWithInvalidReferencedConfigMapShouldFail() {
+        assertThrows(JacksonException.class, () -> serviceExtractorService.findAll(root.toString()));
+    }
+}

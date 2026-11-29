@@ -81,7 +81,7 @@ public class HelmChartStepDefinitions {
 
     @When("the service configuration is parsed")
     public void theServiceConfigurationIsParsed() {
-        resolvedServiceName = chartParserService.resolveServiceName(tempChartDir);
+        resolvedServiceName = chartParserService.parseServiceName(tempChartDir);
     }
 
     @When("the values configuration is parsed")
