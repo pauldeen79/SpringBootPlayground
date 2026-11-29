@@ -103,7 +103,7 @@ public class HelmChartParserService {
         return parseEnvironmentConfigMaps(chartDirectory, name -> true);
     }
 
-    public List<EnvironmentValues.ParsedConfigMap> parseReferencedEnvironmentConfigMaps(Path chartDirectory) {
+    private List<EnvironmentValues.ParsedConfigMap> parseReferencedEnvironmentConfigMaps(Path chartDirectory) {
         Path valuesFile = chartDirectory.resolve("values.yaml");
         if (Files.notExists(valuesFile)) {
             return List.of();
@@ -132,12 +132,12 @@ public class HelmChartParserService {
         return parseEnvironmentConfigMaps(chartDirectory, names::contains);
     }
 
-    public List<ServiceTopic> parseTopics(Path chartDirectory) {
+    private List<ServiceTopic> parseTopics(Path chartDirectory) {
         // TODO: Extract topic names and send/receive directions from chart configuration.
         return List.of();
     }
 
-    public List<ServiceDatabase> parseDatabases(Path chartDirectory) {
+    private List<ServiceDatabase> parseDatabases(Path chartDirectory) {
         // TODO: Extract database names, types, and read/write access from chart configuration.
         return List.of();
     }
