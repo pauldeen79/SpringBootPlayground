@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import io.github.pauldeen79.microservicediagramcreator.config.MicroserviceDiagramCreatorProperties;
+import io.github.pauldeen79.microservicediagramcreator.model.DatabaseType;
 import io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceDatabase;
 import io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceTopic;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues;
@@ -85,6 +86,18 @@ public class HelmChartParserService {
     }
 
     public boolean usesKafkaTopics(Path chartDirectory) {
+        return uses(chartDirectory, "enableKafkaConfig");
+    }
+
+    public boolean usesSybase(Path chartDirectory) {
+        return uses(chartDirectory, "enableSybaseConfig");
+    }
+
+    public List<EnvironmentValues.ParsedConfigMap> parseEnvironmentConfigMaps(Path chartDirectory) {
+        return parseEnvironmentConfigMaps(chartDirectory, name -> true);
+    }
+
+    private boolean uses(Path chartDirectory, String key) {
         Path valuesFile = chartDirectory.resolve("values.yaml");
         if (!Files.exists(valuesFile)) {
             return false;
@@ -96,11 +109,7 @@ public class HelmChartParserService {
         }
 
         List<String> enabledConfigurations = config.enableDefaultConfiguration();
-        return enabledConfigurations != null && enabledConfigurations.contains("enableKafkaConfig");
-    }
-
-    public List<EnvironmentValues.ParsedConfigMap> parseEnvironmentConfigMaps(Path chartDirectory) {
-        return parseEnvironmentConfigMaps(chartDirectory, name -> true);
+        return enabledConfigurations != null && enabledConfigurations.contains(key);
     }
 
     private List<EnvironmentValues.ParsedConfigMap> parseReferencedEnvironmentConfigMaps(Path chartDirectory) {
@@ -138,8 +147,11 @@ public class HelmChartParserService {
     }
 
     private List<ServiceDatabase> parseDatabases(Path chartDirectory) {
-        // TODO: Extract database names, types, and read/write access from chart configuration.
-        return List.of();
+        List<ServiceDatabase> databases = new ArrayList<>();
+        if (usesSybase(chartDirectory)) {
+            databases.add(new ServiceDatabase(properties.sybaseDatabaseName(), DatabaseType.SYBASE));
+        }
+        return databases;
     }
 
     private List<EnvironmentValues.ParsedConfigMap> parseEnvironmentConfigMaps(

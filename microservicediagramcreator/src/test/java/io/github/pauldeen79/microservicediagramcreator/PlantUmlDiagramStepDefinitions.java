@@ -36,7 +36,7 @@ public class PlantUmlDiagramStepDefinitions {
     @Given("service {string} uses a {string} database named {string}")
     public void serviceUsesADatabaseNamed(String serviceAlias, String databaseType, String databaseName) {
         findService(serviceAlias).databases()
-            .add(new Service.ServiceDatabase(databaseName, DatabaseType.valueOf(databaseType), true, true));
+            .add(new Service.ServiceDatabase(databaseName, DatabaseType.valueOf(databaseType)));
     }
 
     @Given("service {string} publishes to topic {string}")

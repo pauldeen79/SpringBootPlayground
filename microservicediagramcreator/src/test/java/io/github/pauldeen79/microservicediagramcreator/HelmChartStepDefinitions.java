@@ -41,6 +41,7 @@ public class HelmChartStepDefinitions {
     private Path tempChartDir;
     private Optional<String> resolvedServiceName;
     private boolean usesKafkaTopics;
+    private boolean usesSybaseDatabase;
     private Values valuesConfig;
     private List<EnvironmentValues.ParsedConfigMap> environmentConfigMaps;
     private EnvironmentValues.ApplicationConfig selectedConfig;
@@ -89,6 +90,7 @@ public class HelmChartStepDefinitions {
     @When("the values configuration is parsed")
     public void theValuesConfigurationIsParsed() {
         usesKafkaTopics = chartParserService.usesKafkaTopics(tempChartDir);
+        usesSybaseDatabase = chartParserService.usesSybase(tempChartDir);
     }
 
     @When("the values file is deserialized")
@@ -104,7 +106,7 @@ public class HelmChartStepDefinitions {
     @When("the environment ConfigMaps are parsed with company config key {string}")
     public void theEnvironmentConfigMapsAreParsedWithCompanyConfigKey(String companyConfigKey) {
         HelmChartParserService customService = new HelmChartParserService(
-            yamlMapper, new MicroserviceDiagramCreatorProperties(companyConfigKey));
+            yamlMapper, new MicroserviceDiagramCreatorProperties(companyConfigKey, "sybase"));
         environmentConfigMaps = customService.parseEnvironmentConfigMaps(tempChartDir);
     }
 
@@ -201,6 +203,16 @@ public class HelmChartStepDefinitions {
     public void theServiceAndVolumesShouldBeUnset() {
         assertNull(valuesConfig.service());
         assertNull(valuesConfig.volumes());
+    }
+
+    @Then("the service should use a Sybase database")
+    public void the_service_should_use_a_Sybase_database() {
+        assertTrue(usesSybaseDatabase, "Expected the service to use a Sybase database");
+    }
+
+    @Then("the service should not use a Sybase database")
+    public void the_service_should_not_use_a_Sybase_database() {
+        assertFalse(usesSybaseDatabase, "Expected the service not to use a Sybase database");
     }
 
     private EnvironmentValues.CompanyConfig selectedCompany() {

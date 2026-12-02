@@ -11,9 +11,7 @@ public record Service(
 
     public record ServiceDatabase(
         String name,
-        DatabaseType type,
-        boolean read,
-        boolean write) {
+        DatabaseType type) {
     }
 
     public record ServiceRestClient(String name) {

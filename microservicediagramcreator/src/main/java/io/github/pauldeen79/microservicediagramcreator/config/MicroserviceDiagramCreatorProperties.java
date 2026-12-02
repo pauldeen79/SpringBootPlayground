@@ -10,5 +10,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(prefix = "microservicediagramcreator")
 public record MicroserviceDiagramCreatorProperties(
-        @DefaultValue("com.mycompany") String companyConfigKey) {
+        @DefaultValue("com.mycompany") String companyConfigKey,
+        @DefaultValue("sybase") String sybaseDatabaseName) {
 }
