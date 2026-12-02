@@ -17,7 +17,7 @@ class PlaygroundApplicationTests {
     // 1. PostgreSQL Container Setup
 	@Container
 	@ServiceConnection
-	static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6");
+	static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.7");
 
     // 2. Kafka Container Setup
 	@Container
