@@ -69,41 +69,47 @@ public class KafkaTopicScannerService {
 
     private static void scanProducer(CompilationUnit unit, Path path, Map<String, ServiceTopic> topics) {
         for (ClassOrInterfaceType type : unit.findAll(ClassOrInterfaceType.class)) {
-            if (!type.getNameAsString().equals("KafkaTemplate")) {
-                continue;
+            if (type.getNameAsString().equals("KafkaTemplate")) {
+                scanKafkaTemplate(type, path, topics);
             }
-            var arguments = type.getTypeArguments();
-            if (arguments.isEmpty() || arguments.get().size() != 2) {
-                log.warn("Cannot extract event type from KafkaTemplate in {}: {}", path, type);
-                continue;
-            }
-            Type eventType = arguments.get().get(1);
-            if (!eventType.isClassOrInterfaceType()
-                    || eventType.asClassOrInterfaceType().getTypeArguments().isPresent()) {
-                log.warn("Cannot extract event type from KafkaTemplate in {}: {}", path, type);
-                continue;
-            }
-            addTopic(topics, eventType.asClassOrInterfaceType().getNameAsString(), false, true);
         }
+    }
+
+    private static void scanKafkaTemplate(ClassOrInterfaceType type, Path path, Map<String, ServiceTopic> topics) {
+        var arguments = type.getTypeArguments();
+        if (arguments.isEmpty() || arguments.get().size() != 2) {
+            log.warn("Cannot extract event type from KafkaTemplate in {}: {}", path, type);
+            return;
+        }
+        Type eventType = arguments.get().get(1);
+        if (!eventType.isClassOrInterfaceType()
+                || eventType.asClassOrInterfaceType().getTypeArguments().isPresent()) {
+            log.warn("Cannot extract event type from KafkaTemplate in {}: {}", path, type);
+            return;
+        }
+        addTopic(topics, eventType.asClassOrInterfaceType().getNameAsString(), false, true);
     }
 
     private static void scanListener(CompilationUnit unit, Path path, Map<String, ServiceTopic> topics) {
         for (AnnotationExpr annotation : unit.findAll(AnnotationExpr.class)) {
-            if (!annotation.getName().getIdentifier().equals("KafkaListener")) {
-                continue;
+            if (annotation.getName().getIdentifier().equals("KafkaListener")) {
+                scanKafkaListener(annotation, path, topics);
             }
-            if (!annotation.isNormalAnnotationExpr()) {
-                log.warn("Cannot extract topics from KafkaListener in {}: {}", path, annotation);
-                continue;
-            }
-            var topicPairs = annotation.asNormalAnnotationExpr().getPairs().stream()
-                    .filter(pair -> pair.getNameAsString().equals("topics")).toList();
-            if (topicPairs.isEmpty()) {
-                log.warn("Cannot extract topics from KafkaListener in {}: {}", path, annotation);
-                continue;
-            }
-            topicPairs.forEach(pair -> scanTopicExpression(pair.getValue(), path, topics));
         }
+    }
+
+    private static void scanKafkaListener(AnnotationExpr annotation, Path path, Map<String, ServiceTopic> topics) {
+        if (!annotation.isNormalAnnotationExpr()) {
+            log.warn("Cannot extract topics from KafkaListener in {}: {}", path, annotation);
+            return;
+        }
+        var topicPairs = annotation.asNormalAnnotationExpr().getPairs().stream()
+                .filter(pair -> pair.getNameAsString().equals("topics")).toList();
+        if (topicPairs.isEmpty()) {
+            log.warn("Cannot extract topics from KafkaListener in {}: {}", path, annotation);
+            return;
+        }
+        topicPairs.forEach(pair -> scanTopicExpression(pair.getValue(), path, topics));
     }
 
     private static void scanTopicExpression(Expression expression, Path path, Map<String, ServiceTopic> topics) {

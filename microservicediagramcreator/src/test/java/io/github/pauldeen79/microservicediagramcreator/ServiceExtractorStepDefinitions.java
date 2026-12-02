@@ -106,15 +106,17 @@ public class ServiceExtractorStepDefinitions {
 
     @Then("scanning Kafka topics should fail with the source path {string}")
     public void scanningKafkaTopicsShouldFailWithSourcePath(String relativePath) {
+        Path chartDirectory = root.resolve("helm");
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> kafkaTopicScannerService.scan(root.resolve("helm")));
+                () -> kafkaTopicScannerService.scan(chartDirectory));
         assertTrue(error.getMessage().contains(root.resolve(relativePath).toString()), error.getMessage());
     }
 
     @Then("scanning Kafka topics from a missing repository should fail")
     public void scanningKafkaTopicsFromMissingRepositoryShouldFail() {
+        Path chartDirectory = root.resolve("missing").resolve("helm");
         assertThrows(UncheckedIOException.class,
-                () -> kafkaTopicScannerService.scan(root.resolve("missing").resolve("helm")));
+                () -> kafkaTopicScannerService.scan(chartDirectory));
     }
 
     private static List<List<String>> topicRows(List<ServiceTopic> serviceTopics) {
