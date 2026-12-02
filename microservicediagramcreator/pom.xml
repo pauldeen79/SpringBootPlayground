@@ -29,7 +29,6 @@
 	<properties>
 		<java.version>25</java.version>
 		<lombok.version>1.18.48</lombok.version>
-		<scala-library.version>2.13.16</scala-library.version>
 	</properties>
 	<dependencies>
 		<dependency>
