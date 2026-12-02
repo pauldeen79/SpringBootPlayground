@@ -151,6 +151,7 @@ public class HelmChartParserService {
         if (usesSybase(chartDirectory)) {
             databases.add(new ServiceDatabase(properties.sybaseDatabaseName(), DatabaseType.SYBASE));
         }
+        // TODO: Extract additional databases from chart configuration
         return databases;
     }
 
