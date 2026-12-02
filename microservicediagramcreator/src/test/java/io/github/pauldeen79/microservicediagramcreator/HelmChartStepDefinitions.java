@@ -9,6 +9,7 @@ import io.github.pauldeen79.microservicediagramcreator.config.MicroserviceDiagra
 import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.Values;
 import io.github.pauldeen79.microservicediagramcreator.service.HelmChartParserService;
+import io.github.pauldeen79.microservicediagramcreator.service.KafkaTopicScannerService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.jspecify.annotations.Nullable;
@@ -106,7 +107,8 @@ public class HelmChartStepDefinitions {
     @When("the environment ConfigMaps are parsed with company config key {string}")
     public void theEnvironmentConfigMapsAreParsedWithCompanyConfigKey(String companyConfigKey) {
         HelmChartParserService customService = new HelmChartParserService(
-            yamlMapper, new MicroserviceDiagramCreatorProperties(companyConfigKey, "sybase"));
+            yamlMapper, new MicroserviceDiagramCreatorProperties(companyConfigKey, "sybase"),
+            new KafkaTopicScannerService());
         environmentConfigMaps = customService.parseEnvironmentConfigMaps(tempChartDir);
     }
 

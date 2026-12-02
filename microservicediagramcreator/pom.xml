@@ -43,6 +43,12 @@
 			<artifactId>jackson-dataformat-yaml</artifactId>
 		</dependency>
 
+		<dependency>
+			<groupId>com.github.javaparser</groupId>
+			<artifactId>javaparser-core</artifactId>
+			<version>3.28.2</version>
+		</dependency>
+
 		<!-- Core Spring Boot Testing Starter -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

@@ -39,6 +39,7 @@ public class HelmChartParserService {
 
     private final YAMLMapper yamlMapper;
     private final MicroserviceDiagramCreatorProperties properties;
+    private final KafkaTopicScannerService kafkaTopicScannerService;
 
     public io.github.pauldeen79.microservicediagramcreator.model.Service parseService(Path chartDirectory, String name) {
         List<io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceRestClient> restClients =
@@ -180,8 +181,7 @@ public class HelmChartParserService {
     }
 
     private List<ServiceTopic> parseTopics(Path chartDirectory) {
-        // TODO: Extract topic names and send/receive directions from chart configuration.
-        return List.of();
+        return kafkaTopicScannerService.scan(chartDirectory);
     }
 
     private Optional<ServiceDatabase> parseSybaseDatabase(Path chartDirectory) {
