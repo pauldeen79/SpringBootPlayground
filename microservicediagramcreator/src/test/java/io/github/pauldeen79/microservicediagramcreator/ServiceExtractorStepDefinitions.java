@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ServiceExtractorStepDefinitions {
 
@@ -65,6 +66,22 @@ public class ServiceExtractorStepDefinitions {
         Service service = services.stream().filter(candidate -> candidate.name().equals(name))
                 .findFirst().orElseThrow(() -> new AssertionError("Service not found: " + name));
         assertEquals(expected, service.restClients().stream().map(restClient -> restClient.name()).toList()); // NOSONAR
+    }
+
+    @Then("the databases for extracted service {string} should be:")
+    public void databasesForExtractedService(String name, List<List<String>> expected) {
+        Service service = services.stream().filter(candidate -> candidate.name().equals(name))
+                .findFirst().orElseThrow(() -> new AssertionError("Service not found: " + name));
+        assertEquals(expected, service.databases().stream()
+                .map(database -> List.of(database.name(), database.type().name())).toList());
+    }
+
+    @Then("extracting services should fail with an error containing {string}")
+    public void extractingServicesShouldFailWithErrorContaining(String expectedMessage) {
+        String scanDirectory = root.toString();
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> serviceExtractorService.findAll(scanDirectory));
+        assertTrue(error.getMessage().contains(expectedMessage), error.getMessage());
     }
 
     @Then("extracting services from a missing scan directory should fail")

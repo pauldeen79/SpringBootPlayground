@@ -11,6 +11,9 @@ import io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceTopi
 import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.HelmChart;
 import io.github.pauldeen79.microservicediagramcreator.model.chart.Values;
+import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues.ApplicationConfig;
+import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues.Datasource;
+import io.github.pauldeen79.microservicediagramcreator.model.chart.EnvironmentValues.Spring;
 import io.github.pauldeen79.microservicediagramcreator.util.StringUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
@@ -48,8 +51,17 @@ public class HelmChartParserService {
                         .map(io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceRestClient::new)
                         .toList();
 
+        List<io.github.pauldeen79.microservicediagramcreator.model.Service.ServiceDatabase> databases =
+                new ArrayList<>(parseReferencedEnvironmentConfigMaps(chartDirectory).stream()
+                        .flatMap(configMap -> configMap.data().values().stream())
+                        .filter(Objects::nonNull)
+                        .flatMap(HelmChartParserService::databases)
+                        .distinct()
+                        .toList());
+
         List<ServiceTopic> topics = parseTopics(chartDirectory);
-        List<ServiceDatabase> databases = parseDatabases(chartDirectory);
+        parseSybaseDatabase(chartDirectory).ifPresent(databases::add);
+
         return new io.github.pauldeen79.microservicediagramcreator.model.Service(
                 name, StringUtils.toAlias(name), topics, databases, restClients);
     }
@@ -60,6 +72,32 @@ public class HelmChartParserService {
         }
         Map<String, EnvironmentValues.RestClient> webRestClients = company.webRestClients();
         return webRestClients == null ? Stream.empty() : webRestClients.keySet().stream();
+    }
+
+    private static Stream<ServiceDatabase> databases(ApplicationConfig applicationConfig) {
+        @Nullable Spring spring = applicationConfig.spring();
+        if (spring == null || spring.datasource() == null) {
+            return Stream.empty();
+        }
+        return Stream.of(mapServiceDatabase(spring.datasource()));
+    }
+
+    private static ServiceDatabase mapServiceDatabase(Datasource datasource) {
+        String url = datasource.url();
+        if (url == null || url.isBlank() || url.lastIndexOf('/') < 0
+                || url.substring(url.lastIndexOf('/') + 1).isBlank()) {
+            throw new IllegalArgumentException("Datasource URL must contain a database name: " + url);
+        }
+        String driver = datasource.driverClassName();
+        if (driver == null || driver.isBlank()) {
+            throw new IllegalArgumentException("Datasource driver-class-name must be specified");
+        }
+        DatabaseType type = switch (driver) {
+            case "org.postgresql.Driver" -> DatabaseType.POSTGRESQL;
+            case "com.sybase.jdbc4.jdbc.SybDriver" -> DatabaseType.SYBASE;
+            default -> throw new IllegalArgumentException("Unsupported datasource driver-class-name: " + driver);
+        };
+        return new ServiceDatabase(url.substring(url.lastIndexOf('/') + 1), type);
     }
 
     public Optional<String> parseServiceName(Path chartDirectory) {
@@ -146,13 +184,11 @@ public class HelmChartParserService {
         return List.of();
     }
 
-    private List<ServiceDatabase> parseDatabases(Path chartDirectory) {
-        List<ServiceDatabase> databases = new ArrayList<>();
+    private Optional<ServiceDatabase> parseSybaseDatabase(Path chartDirectory) {
         if (usesSybase(chartDirectory)) {
-            databases.add(new ServiceDatabase(properties.sybaseDatabaseName(), DatabaseType.SYBASE));
+            return Optional.of(new ServiceDatabase(properties.sybaseDatabaseName(), DatabaseType.SYBASE));
         }
-        // TODO: Extract additional databases from chart configuration
-        return databases;
+        return Optional.empty();
     }
 
     private List<EnvironmentValues.ParsedConfigMap> parseEnvironmentConfigMaps(
