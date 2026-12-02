@@ -69,12 +69,13 @@ public class ServiceExtractorStepDefinitions {
 
     @Then("extracting services from a missing scan directory should fail")
     public void extractingServicesFromMissingDirectoryShouldFail() {
-        assertThrows(UncheckedIOException.class,
-                () -> serviceExtractorService.findAll(root.resolve("missing").toString()));
+        String missingDirectory = root.resolve("missing").toString();
+        assertThrows(UncheckedIOException.class, () -> serviceExtractorService.findAll(missingDirectory));
     }
 
     @Then("extracting services with invalid referenced ConfigMap data should fail")
     public void extractingServicesWithInvalidReferencedConfigMapShouldFail() {
-        assertThrows(JacksonException.class, () -> serviceExtractorService.findAll(root.toString()));
+        String scanDirectory = root.toString();
+        assertThrows(JacksonException.class, () -> serviceExtractorService.findAll(scanDirectory));
     }
 }
